@@ -4,10 +4,12 @@
 #include <SFML/Graphics/RectangleShape.hpp>
 #include <SFML/Graphics/RenderTarget.hpp>
 #include <SFML/System/Vector2.hpp>
+#include <SFML/Window/Keyboard.hpp>
 #include <cstdlib>
 #include <deque>
 #include <utility>
 #include <vector>
+#include <iostream>
 
 typedef std::pair<int, int> pii;
 
@@ -15,19 +17,19 @@ sf::RectangleShape makeThickLine(sf::Vector2f p1, sf::Vector2f p2, float thickne
 {
     sf::Vector2f delta = p2 - p1;
     if (delta.lengthSquared() == 0.f)
-        return sf::RectangleShape();
+        return sf::RectangleShape(); //no line
 
     sf::RectangleShape line({delta.length(), thickness});
-    line.setOrigin({0.f, thickness / 2.f}); // centers thickness on the endpoints
+    line.setOrigin({0.f, thickness / 2.f});
     line.setPosition(p1);
     line.setRotation(delta.angle());
     line.setFillColor(color);
     return line;
 }
 
-class tron{
+class C_tron{
     float length = 100;
-    float growth = 1;
+    float growth = 0;
     float speed = 1;
     std::deque<sf::Vector2f> vertices = {{-length,300},{0,300}};
     sf::Vector2f velosity = {speed,0};
@@ -48,7 +50,52 @@ public:
         length += l;
         return 0;
     }
+    int collision_que(std::deque<sf::Vector2f> verts){
+        for(int i = 0; i < verts.size()-1; i++){
+            sf::Vector2f segm = (verts[i] - verts[i+1]);
+            if(segm.length() == 0) continue;
+            if(segm/segm.length() != velosity && segm/segm.length() != -velosity){
+                if(segm.x == 0){
+                    if((verts[i].y < vertices.back().y && vertices.back().y < verts[i+1].y) || (verts[i].y > vertices.back().y && vertices.back().y > verts[i+1].y)){
+                        if((vertices.back().x <= verts[i].x && verts[i].x <= (vertices.back()+velosity).x) || (vertices.back().x >= verts[i].x && verts[i].x >= (vertices.back()+velosity).x)){
+                            return 1;
+                        }
+                    }
+                }
+                if(segm.y == 0){
+                    if((verts[i].x < vertices.back().x && vertices.back().x < verts[i+1].x) || (verts[i].x > vertices.back().x && vertices.back().x > verts[i+1].x)){
+                        if((vertices.back().y <= verts[i].y && verts[i].y <= (vertices.back()+velosity).y) || (vertices.back().y >= verts[i].y && verts[i].y >= (vertices.back()+velosity).y)){
+                            return 1;
+                        }
+                    }
+                }
+            }
+            else{
+                if(segm.x == 0){
+                    if(vertices.back().x == verts[i].x){
+                        if((verts[i].y < vertices.back().y && vertices.back().y < verts[i+1].y) || (verts[i].y > vertices.back().y && vertices.back().y > verts[i+1].y)){
+                            return 1;
+                        }
+                    }
+                }
+                if(segm.y == 0){
+                    if(vertices.back().y == verts[i].y){
+                        if((verts[i].x < vertices.back().x && vertices.back().x < verts[i+1].x) || (verts[i].x > vertices.back().x && vertices.back().x > verts[i+1].x)){
+                            return 1;
+                        }
+                    }
+                }
+            }
+        }
+        return 0;
+    }
     int nxt(){
+        if(vertices.size() == 0) return 0;
+        if(collision_que(vertices)){
+            std::cout << "BOOM!\n";
+            vertices.clear();
+            return 0;
+        }
         sf::Vector2f tail_vec = vertices[1] - vertices[0];
         float mag = tail_vec.length();
         tail_vec = tail_vec/mag;
@@ -68,7 +115,19 @@ public:
         vertices.back() = vertices.back()+velosity;
         return 0;
     }
+    int use_revive(){
+        if(!vertices.empty()) return 0;
+        length = 100;
+        growth = 0;
+        speed = 1;
+        velosity = {speed,0};
+        direction = 0;
+        vertices.push_back({-length,300});
+        vertices.push_back({0,300});
+        return 0;
+    }
     int maketron(sf::RenderTarget &target){
+        if(vertices.size() == 0) return 0;
         for(int i = 0; i < vertices.size()-1; i++){
             target.draw(makeThickLine(vertices[i], vertices[i+1], 2, sf::Color::White));
         }
@@ -80,9 +139,9 @@ int main()
 {
     // Create the main window
     sf::RenderWindow window(sf::VideoMode({800, 600}), "SFML window");
-    window.setFramerateLimit(60);
+    window.setFramerateLimit(30);
     window.setKeyRepeatEnabled(false);
-    tron player1;
+    C_tron player1;
     // Start the game loop
     while (window.isOpen())
     {
@@ -99,6 +158,7 @@ int main()
                 if (key->code == sf::Keyboard::Key::Down)  player1.turn(1);
                 if (key->code == sf::Keyboard::Key::Num1)  player1.grow(10);
                 if (key->code == sf::Keyboard::Key::Num2)  player1.grow(-10);
+                if (key->code == sf::Keyboard::Key::Num3) player1.use_revive();
             }
         }
 
